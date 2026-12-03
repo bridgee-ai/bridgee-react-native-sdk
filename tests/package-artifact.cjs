@@ -22,6 +22,13 @@ test('actual npm tarball contains runtime and excludes native build/cache canari
    assert.ok(!name.includes('bridgee-owned-canary-'),name);assert.notEqual(name,'android/local.properties');
   }
   assert.equal(require('../package.json').private,true,'Unpublished native dependencies must keep the candidate private');
+  assert.equal(path.basename(metadata.filename),metadata.filename);
+  const extract=path.join(destination,'extracted');fs.mkdirSync(extract);
+  const unpack=spawnSync('tar',['-xzf',path.join(destination,metadata.filename),'-C',extract],{encoding:'utf8'});assert.equal(unpack.status,0,unpack.stderr);
+  const runtime=spawnSync(process.execPath,['--test',path.join(__dirname,'first-open-contract.cjs'),path.join(__dirname,'native-policy.cjs')],{
+    cwd:root,encoding:'utf8',env:{...process.env,BRIDGEE_PACKAGED_SDK:path.join(extract,'package')},
+  });
+  assert.equal(runtime.status,0,runtime.stdout+'\n'+runtime.stderr);
  } finally {
   for(const directory of owned)fs.rmSync(directory,{recursive:true,force:true});
   fs.rmSync(destination,{recursive:true,force:true});

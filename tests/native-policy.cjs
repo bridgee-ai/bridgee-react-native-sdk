@@ -4,11 +4,12 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const ts=require('typescript');
 const result={utm_source:'source',utm_medium:'cpc',utm_campaign:'campaign',match_state:'resolved'};
-function harness(){
+function harness({failListener=false}={}){
  const listeners=new Map(),legacy=[],policies=[],events=[],properties=[];let generation=0;
  const native={configure:async()=>`context-${++generation}`,firstOpen:async payload=>{legacy.push(payload);return result;},firstOpenWithConsent:async(...args)=>{policies.push(args);return result;}};
- class Emitter {addListener(name,fn){listeners.set(name,fn);return {remove(){listeners.delete(name);}};}}
- const exports={};const source=ts.transpileModule(fs.readFileSync('src/BridgeeSDK.ts','utf8'),{compilerOptions:{module:1,target:7}}).outputText;
+ let addCount=0;
+ class Emitter {addListener(name,fn){if(failListener&&++addCount===2){failListener=false;throw new Error('listener_setup_failed');}listeners.set(name,fn);return {remove(){listeners.delete(name);}};}}
+ const exports={};const source=process.env.BRIDGEE_PACKAGED_SDK ? fs.readFileSync(require('node:path').join(process.env.BRIDGEE_PACKAGED_SDK,'lib/commonjs/BridgeeSDK.js'),'utf8') : ts.transpileModule(fs.readFileSync('src/BridgeeSDK.ts','utf8'),{compilerOptions:{module:1,target:7}}).outputText;
  vm.runInNewContext(source,{exports,URL,AbortController,setTimeout,clearTimeout,require(name){assert.equal(name,'react-native');return {NativeModules:{BridgeeSdk:native},NativeEventEmitter:Emitter,Platform:{select:()=>'',OS:'android'}};}});
  const sdk=exports.BridgeeSDK,bundle={toJSON:()=>({opaque:'Ação+%&',gclid:'Mixed+%26'})};
  const provider={logEvent:(...args)=>events.push(args),setUserProperty:(...args)=>properties.push(args)};
@@ -62,4 +63,10 @@ test('a slow older configure cannot tear down a newer successful configuration',
  h.native.configure=async()=>'new-context';await h.sdk.configure(h.options('tenant-b'));
  finish('old-context');await rejected;assert.equal(h.listeners.size,2);
  assert.equal(await h.sdk.firstOpen(h.bundle),result);
+});
+
+test('partial listener setup failure leaves no subscription before a successful retry',async()=>{
+ const h=harness({failListener:true});await assert.rejects(h.sdk.configure(h.options()),/listener_setup_failed/);
+ assert.equal(h.listeners.size,0);await assert.rejects(h.sdk.firstOpen(h.bundle),/before configure/);
+ await h.sdk.configure(h.options());assert.equal(h.listeners.size,2);assert.equal(await h.sdk.firstOpen(h.bundle),result);
 });

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const legacy = process.env.BRIDGEE_LEGACY_SDK;
+const packaged = process.env.BRIDGEE_PACKAGED_SDK;
 const root = process.env.BRIDGEE_SDK_ROOT || process.cwd();
 const plain = value => JSON.parse(JSON.stringify(value));
 const utm = { utm_source: 'Synthetic+Source', utm_medium: 'paid_social', utm_campaign: 'Ação+%&Summer' };
@@ -31,7 +32,7 @@ function harness({ failure, throwingProvider = false, empty = false, dryRun = fa
   }
   function load(name) {
     const exports = {};
-    const source = legacy ? fs.readFileSync(path.join(legacy, 'lib/commonjs', `${name}.js`), 'utf8') :
+    const source = legacy || packaged ? fs.readFileSync(path.join(legacy || packaged, 'lib/commonjs', `${name}.js`), 'utf8') :
       require(require.resolve('typescript', { paths: [root] })).transpileModule(fs.readFileSync(path.join(root, 'src', `${name}.ts`), 'utf8'), {
         compilerOptions: { module: 1, target: 7 },
       }).outputText;

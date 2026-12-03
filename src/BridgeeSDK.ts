@@ -92,10 +92,8 @@ class BridgeeSDKImpl {
       this.tenantFirstOpenEvent = `${options.tenantId.replace(/-/g, '_')}_first_open`;
       this.provider = options.provider;
       this.emitter = new NativeEventEmitter(NativeBridgeeSdk);
-      this.subscriptions.push(
-        this.emitter.addListener(EVENT_LOG, this.onNativeLogEvent),
-        this.emitter.addListener(EVENT_USER_PROPERTY, this.onNativeSetUserProperty),
-      );
+      this.subscriptions.push(this.emitter.addListener(EVENT_LOG, this.onNativeLogEvent));
+      this.subscriptions.push(this.emitter.addListener(EVENT_USER_PROPERTY, this.onNativeSetUserProperty));
     } catch (error) {
       if (version === this.configureVersion) {
         this.teardownSubscriptions(); this.provider = null; this.configurationId = null; this.tenantFirstOpenEvent = '';
