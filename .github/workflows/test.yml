@@ -57,7 +57,46 @@ jobs:
           gradle-version: '7.6.4'
       - name: Compile the bridge against the actual staged SDK 3 candidate
         run: gradle -p tests/native-android :bridgeeSdk:assembleRelease -PbridgeeCandidateMavenRepo="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+  android-newarch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bridgee-ai/bridgee-android-sdk
+          ref: 87f1022fc7977d8600a799df7e55715a37b4bcb4
+          path: native-sdks/android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run patch:dev-tools
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;26.1.10909125'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - name: Stage the pinned unpublished native SDK for this fixture only
+        run: gradle -p native-sdks/android :bridgeesdk:publishToMavenLocal -Dmaven.repo.local="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.6'
+      - name: Compile actual bridge and generated schema with newArchEnabled=true
+        run: gradle -p tests/newarch-android :bridgeeSdk:assembleRelease -PbridgeeCandidateMavenRepo="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
   ios-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        new-architecture: ['0', '1']
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -80,9 +119,12 @@ jobs:
       - run: ruby tests/native-ios/prepare.rb
       - run: pod install --project-directory=tests/native-ios
         env:
-          RCT_NEW_ARCH_ENABLED: '0'
+          RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
           BRIDGEE_IOS_SDK_PATH: ${{ github.workspace }}/native-sdks/ios
-      - run: >-
+      - name: Compile the app with the selected architecture
+        env:
+          RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+        run: >-
           xcodebuild -quiet -workspace tests/native-ios/BridgeeSdkCompile.xcworkspace
           -scheme BridgeeSdkCompile -sdk iphonesimulator -configuration Debug
           -destination 'generic/platform=iOS Simulator'
