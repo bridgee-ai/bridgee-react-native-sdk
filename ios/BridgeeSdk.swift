@@ -89,7 +89,9 @@ public class BridgeeSdk: RCTEventEmitter {
   func getDeferredLink(_ resolve: RCTPromiseResolveBlock,
                        reject: RCTPromiseRejectBlock) {
     // Play Install Referrer has no iOS equivalent in this SDK.
-    resolve(nil)
+    // TurboModule interop maps Objective-C nil to JS undefined. An explicit
+    // NSNull preserves the declared Promise<string | null> in both bridges.
+    resolve(NSNull())
   }
 
   func emitLogEvent(name: String, parameters: [String: Any]?,configurationId: String) {

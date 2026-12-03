@@ -12,6 +12,7 @@ const architecture = {
   hermes: global.HermesInternal != null,
 };
 const checks = [];
+const observations = {};
 let stage = 'architecture';
 const check = (condition) => { if (!condition) throw Error('runtime_contract_failed'); checks.push(stage); };
 const empty = r => ['utm_source','utm_medium','utm_campaign'].every(key => r[key] === '');
@@ -43,12 +44,14 @@ async function execute() {
   const google = await native.firstOpenWithConsent({},true,true);
   check(google.match_state === 'native_google_preserved' && empty(google));
   stage = 'ios_no_install_referrer';
-  check(await native.getDeferredLink() === null);
+  const referrer = await native.getDeferredLink();
+  observations.iosReferrerKind = referrer === null ? 'null' : typeof referrer;
+  check(referrer === null);
   stage = 'no_fabricated_analytics';
   check(events.length === 0 && properties.length === 0);
-  await reporter.report({status:'passed',checks,architecture});
+  await reporter.report({status:'passed',checks,architecture,observations});
 }
 execute().catch(async () => {
   // Report fixed stage names only, never raw native errors, keys or campaign data.
-  await reporter.report({status:'failed',failedStage:stage,checks,architecture});
+  await reporter.report({status:'failed',failedStage:stage,checks,architecture,observations});
 });
