@@ -1,5 +1,6 @@
 // App-fixture module only. Not shipped in the SDK pod or npm tarball.
 #import <Foundation/Foundation.h>
+#import "BridgeeCampaignTransport.h"
 #import <React/RCTBridgeModule.h>
 
 @interface BridgeeRuntimeReporter : NSObject <RCTBridgeModule>
@@ -16,6 +17,8 @@ RCT_EXPORT_METHOD(expectedArchitecture:(RCTPromiseResolveBlock)resolve reject:(R
   resolve(@NO);
 #endif
 }
+RCT_EXPORT_METHOD(campaignTransportState:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+{ resolve(BridgeeCampaignTransportState()); }
 RCT_EXPORT_METHOD(report:(NSDictionary *)result resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 {
   NSError *error = nil;

@@ -3,7 +3,7 @@ require 'xcodeproj'
 root = File.expand_path(__dir__)
 project = Xcodeproj::Project.new(File.join(root, 'BridgeeSdkCompile.xcodeproj'))
 target = project.new_target(:application, 'BridgeeSdkCompile', :ios, '14.0')
-['main.m', 'BridgeeRuntimeDelegate.mm', 'BridgeeRuntimeReporter.m'].each do |filename|
+['main.m', 'BridgeeRuntimeDelegate.mm', 'BridgeeRuntimeReporter.m', 'BridgeeCampaignTransport.m'].each do |filename|
   source = project.main_group.new_file(File.join(root, filename))
   target.source_build_phase.add_file_reference(source)
 end

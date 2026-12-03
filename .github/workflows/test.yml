@@ -96,8 +96,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        new-architecture: ['0', '1']
-    runs-on: macos-latest
+        include:
+          # Separate pools retain both architectures when arm64 capacity is constrained.
+          # Official labels: https://github.com/actions/runner-images#available-images
+          - new-architecture: '0'
+            runner: macos-26-intel
+          - new-architecture: '1'
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
       RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
@@ -119,6 +125,7 @@ jobs:
       - run: npm run patch:dev-tools
       - run: gem install cocoapods --version 1.16.2 --no-document
       - run: npm run bundle:runtime:ios
+      - run: python3 -m unittest discover -s tests/native-ios -p test_provenance.py
       - run: ruby tests/native-ios/prepare.rb
       - run: pod install --project-directory=tests/native-ios
         env:
@@ -133,11 +140,45 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath tests/native-ios/build CODE_SIGNING_ALLOWED=NO
           ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
-      - name: Execute SDK RPCs in an owned Simulator
-        id: simulator_runtime
+      - name: Archive the compiled fixture with source and architecture provenance
+        run: |
+          mkdir -p "${{ runner.temp }}/bridgee-compiled-app"
+          tar -czf "${{ runner.temp }}/bridgee-compiled-app/app.tar.gz" -C tests/native-ios/build/Build/Products/Debug-iphonesimulator BridgeeSdkCompile.app
+          python3 tests/native-ios/app-provenance.py write --directory "${{ runner.temp }}/bridgee-compiled-app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bridgee-ios-app-${{ matrix.new-architecture }}
+          path: ${{ runner.temp }}/bridgee-compiled-app/
+          if-no-files-found: error
+          retention-days: 3
+  ios-runtime:
+    needs: ios-native
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - new-architecture: '0'
+            runner: macos-26-intel
+          - new-architecture: '1'
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bridgee-ios-app-${{ matrix.new-architecture }}
+          path: ${{ runner.temp }}/bridgee-compiled-app
+      - name: Check the exact source, architecture and archive before execution
+        run: python3 tests/native-ios/app-provenance.py verify --directory "${{ runner.temp }}/bridgee-compiled-app"
+      - name: Extract the compiled fixture
+        run: tar -xzf "${{ runner.temp }}/bridgee-compiled-app/app.tar.gz" -C "${{ runner.temp }}/bridgee-compiled-app"
+      - name: Execute all SDK contracts on a fresh runner in an owned Simulator
         run: >-
           python3 tests/native-ios/run-runtime.py
-          --app tests/native-ios/build/Build/Products/Debug-iphonesimulator/BridgeeSdkCompile.app
+          --app '${{ runner.temp }}/bridgee-compiled-app/BridgeeSdkCompile.app'
           --new-architecture '${{ matrix.new-architecture }}'
           --output tests/native-ios/runtime-evidence
       - uses: actions/upload-artifact@v4
@@ -147,16 +188,3 @@ jobs:
           path: tests/native-ios/runtime-evidence/
           if-no-files-found: warn
           retention-days: 7
-      - name: Preserve the compiled fixture only when Simulator execution fails
-        if: failure() && steps.simulator_runtime.outcome == 'failure'
-        run: >-
-          tar -czf '${{ runner.temp }}/bridgee-runtime-app-${{ matrix.new-architecture }}.tar.gz'
-          -C tests/native-ios/build/Build/Products/Debug-iphonesimulator BridgeeSdkCompile.app
-      - uses: actions/upload-artifact@v4
-        if: failure() && steps.simulator_runtime.outcome == 'failure'
-        with:
-          name: bridgee-ios-failed-app-${{ matrix.new-architecture }}
-          path: ${{ runner.temp }}/bridgee-runtime-app-${{ matrix.new-architecture }}.tar.gz
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 3
