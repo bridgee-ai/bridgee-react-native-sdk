@@ -17,7 +17,6 @@
     "react-native.config.js",
     "docs/FIRST_OPEN_MIGRATION.md",
     "docs/NATIVE_PINS_AFTER_PUBLICATION.md",
-    "patches/native-pins-after-publication.patch",
     "RELEASE_CANDIDATE.md",
     "BridgeeReactNativeSdk.podspec",
     "README.md",
@@ -26,7 +25,8 @@
     "!**/.*",
     "!**/__tests__",
     "!**/__fixtures__",
-    "!**/__mocks__"
+    "!**/__mocks__",
+    "docs/NATIVE_INSTALL_POLICY.md"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -125,5 +125,6 @@
     "metro": {
       "image-size": "2.0.3"
     }
-  }
+  },
+  "private": true
 }

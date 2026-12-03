@@ -11,6 +11,9 @@ target 'BridgeeSdkCompile' do
     :fabric_enabled => false,
     :app_path => File.expand_path('../..', __dir__)
   )
+  if ENV['BRIDGEE_IOS_SDK_PATH']
+    pod 'BridgeeAiSDK', :path => ENV.fetch('BRIDGEE_IOS_SDK_PATH')
+  end
   pod 'BridgeeReactNativeSdk', :path => '../..'
 
   post_install do |installer|

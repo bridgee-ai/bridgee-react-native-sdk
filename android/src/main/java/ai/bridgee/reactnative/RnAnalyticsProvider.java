@@ -13,14 +13,17 @@ class RnAnalyticsProvider implements AnalyticsProvider {
   private static final String EVENT_USER_PROPERTY = "BridgeeAnalytics.setUserProperty";
 
   private final ReactApplicationContext reactContext;
+  private final String configurationId;
 
-  RnAnalyticsProvider(ReactApplicationContext reactContext) {
+  RnAnalyticsProvider(ReactApplicationContext reactContext,String configurationId) {
+    this.configurationId=configurationId;
     this.reactContext = reactContext;
   }
 
   @Override
   public void logEvent(String name, Bundle params) {
     WritableMap payload = Arguments.createMap();
+    payload.putString("configuration_id",configurationId);
     payload.putString("name", name);
     payload.putMap("params", Arguments.fromBundle(params != null ? params : new Bundle()));
     emit(EVENT_LOG, payload);
@@ -29,6 +32,7 @@ class RnAnalyticsProvider implements AnalyticsProvider {
   @Override
   public void setUserProperty(String name, String value) {
     WritableMap payload = Arguments.createMap();
+    payload.putString("configuration_id",configurationId);
     payload.putString("name", name);
     if (value == null) {
       payload.putNull("value");

@@ -26,7 +26,7 @@ public class BridgeeSdkModule extends ReactContextBaseJavaModule {
   public static final String NAME = "BridgeeSdk";
 
   private final ReactApplicationContext reactContext;
-  private BridgeeSDK sdk;
+  private volatile BridgeeSDK sdk;
 
   public BridgeeSdkModule(ReactApplicationContext reactContext) {
     super(reactContext);
@@ -42,17 +42,36 @@ public class BridgeeSdkModule extends ReactContextBaseJavaModule {
   @ReactMethod
   public void configure(String tenantId, String tenantKey, boolean dryRun, Promise promise) {
     try {
-      RnAnalyticsProvider provider = new RnAnalyticsProvider(reactContext);
-      sdk = BridgeeSDK.getInstance(reactContext.getApplicationContext(), provider, tenantId, tenantKey, dryRun);
-      promise.resolve(null);
+      String configurationId=java.util.UUID.randomUUID().toString();
+      RnAnalyticsProvider provider = new RnAnalyticsProvider(reactContext,configurationId);
+      sdk = BridgeeSDK.create(reactContext.getApplicationContext(), provider, tenantId, tenantKey, dryRun);
+      promise.resolve(configurationId);
     } catch (Exception e) {
-      promise.reject("BRIDGEE_CONFIGURE_ERROR", e.getMessage(), e);
+      sdk=null;promise.reject("BRIDGEE_CONFIGURE_ERROR", "configuration_failed");
     }
   }
 
   @ReactMethod
-  public void firstOpen(ReadableMap matchBundleMap, Promise promise) {
-    if (sdk == null) {
+  public void firstOpen(ReadableMap bundle,Promise promise) {performFirstOpen(bundle,null,promise);}
+
+  @ReactMethod
+  public void firstOpenWithConsent(ReadableMap bundle,boolean consentGranted,boolean preserveNativeGoogleAttribution,Promise promise) {
+    if(!consentGranted){promise.reject("BRIDGEE_FIRST_OPEN_ERROR","attribution_consent_required");return;}
+    if(preserveNativeGoogleAttribution){
+      WritableMap result=Arguments.createMap();result.putString("utm_source","");result.putString("utm_medium","");result.putString("utm_campaign","");result.putString("match_state","native_google_preserved");promise.resolve(result);return;
+    }
+    performFirstOpen(bundle,true,promise);
+  }
+
+  private static String publicMatchError(Exception error) {
+    String message=error.getMessage();
+    if(message!=null && (message.matches("match_http_error:[0-9]{3}") || message.equals("installation_store_unavailable") || message.equals("attribution_consent_required")))return message;
+    return "attribution_request_failed";
+  }
+
+  private void performFirstOpen(ReadableMap matchBundleMap,Boolean consent,Promise promise) {
+    final BridgeeSDK requestSdk=sdk;
+    if (requestSdk == null) {
       promise.reject("BRIDGEE_NOT_CONFIGURED", "configure() must be called before firstOpen()");
       return;
     }
@@ -68,23 +87,26 @@ public class BridgeeSdkModule extends ReactContextBaseJavaModule {
         }
       }
 
-      sdk.firstOpen(matchBundle, new ResponseCallback<MatchResponse>() {
+      ResponseCallback<MatchResponse> callback=new ResponseCallback<MatchResponse>() {
         @Override
         public void ok(MatchResponse response) {
           WritableMap result = Arguments.createMap();
           result.putString("utm_source", nullToEmpty(response.getUtmSource()));
           result.putString("utm_medium", nullToEmpty(response.getUtmMedium()));
           result.putString("utm_campaign", nullToEmpty(response.getUtmCampaign()));
+          result.putString("match_state",response.getMatchState());
           promise.resolve(result);
         }
 
         @Override
         public void error(Exception e) {
-          promise.reject("BRIDGEE_FIRST_OPEN_ERROR", e.getMessage(), e);
+          promise.reject("BRIDGEE_FIRST_OPEN_ERROR", publicMatchError(e));
         }
-      });
+      };
+      if(consent==null) requestSdk.firstOpen(matchBundle,callback);
+      else requestSdk.firstOpenWithConsent(matchBundle,true,false,callback);
     } catch (Exception e) {
-      promise.reject("BRIDGEE_FIRST_OPEN_ERROR", e.getMessage(), e);
+      promise.reject("BRIDGEE_FIRST_OPEN_ERROR", publicMatchError(e));
     }
   }
 

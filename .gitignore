@@ -35,3 +35,7 @@ tests/native-ios/Podfile.lock
 tests/native-ios/*.xcodeproj/
 tests/native-ios/*.xcworkspace/
 tests/native-ios/build/
+
+# Unpublished native sources/artifacts used only by CI fixtures
+native-sdks/
+native-maven/

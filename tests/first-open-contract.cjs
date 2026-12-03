@@ -13,15 +13,15 @@ const params = { ...utm, source: utm.utm_source, medium: utm.utm_medium, campaig
 const nativeEvents = ['fixture_tenant_first_open', 'fixture_tenant_campaign_details', 'first_open', 'campaign_details'];
 function harness({ failure, throwingProvider = false, empty = false, dryRun = false } = {}) {
   const listeners = new Map(), events = [], properties = [], requests = [], configurations = [];
-  const result = empty ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm;
+  const result = legacy ? (empty ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm) : { ...(empty || dryRun ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm), match_state: dryRun ? 'dry_run' : 'resolved' };
   const native = {
-    configure: async (...args) => { configurations.push(args); },
+    configure: async (...args) => { configurations.push(args); return 'fixture-context-' + configurations.length; },
     firstOpen: async payload => {
       requests.push(plain(payload));
       if (failure) throw failure;
       if (!dryRun && !empty) {
-        for (const name of nativeEvents) listeners.get('BridgeeAnalytics.logEvent')({ name, params });
-        for (const key of ['source', 'medium', 'campaign']) listeners.get('BridgeeAnalytics.setUserProperty')({ name: `install_${key}`, value: utm[`utm_${key}`] });
+        for (const name of nativeEvents) listeners.get('BridgeeAnalytics.logEvent')({ name, params, configuration_id: 'fixture-context-' + configurations.length });
+        for (const key of ['source', 'medium', 'campaign']) listeners.get('BridgeeAnalytics.setUserProperty')({ name: `install_${key}`, value: utm[`utm_${key}`], configuration_id: 'fixture-context-' + configurations.length });
       }
       return result;
     },
@@ -46,7 +46,7 @@ function harness({ failure, throwingProvider = false, empty = false, dryRun = fa
     logEvent(name, value) { events.push([name, plain(value)]); if (throwingProvider) throw new Error('synthetic-provider-failure'); },
     setUserProperty(name, value) { properties.push([name, value]); if (throwingProvider) throw new Error('synthetic-provider-failure'); },
   };
-  return { sdk, bundle, events, properties, requests, configurations, result, emit: payload => listeners.get('BridgeeAnalytics.logEvent')(payload),
+  return { sdk, bundle, events, properties, requests, configurations, result, emit: payload => listeners.get('BridgeeAnalytics.logEvent')({configuration_id: 'fixture-context-' + configurations.length,...payload}),
     configure: () => sdk.configure({ tenantId: 'fixture-tenant', tenantKey: 'synthetic-key', provider, dryRun }) };
 }
 const expectedNames = legacy ? nativeEvents : nativeEvents.filter(name => !name.endsWith('first_open'));

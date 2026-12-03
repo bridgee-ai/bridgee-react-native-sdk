@@ -26,9 +26,9 @@ unpatched import and passed after adaptation.
 
 These tools, the adaptation and its script are excluded from the SDK package's
 explicit files list. Only source-checkout development uses them. Check the actual
-`npm pack` contents when changing packaging or release scripts. The separate
-`patches/native-pins-after-publication.patch` is a documented release artifact and
-is not applied by this development step.
+npm pack contents when changing packaging or release scripts. The obsolete native
+pin patch was removed from this private policy candidate. The scoped Metro patch
+remains development-only and is applied by npm run patch:dev-tools.
 
 On 2026-12-03, the complete lockfile matched zero OSV advisories after these
 changes; npm audit also returned zero. The initial scan matched 20 package/version
