@@ -26,7 +26,12 @@
     "!**/__tests__",
     "!**/__fixtures__",
     "!**/__mocks__",
-    "docs/NATIVE_INSTALL_POLICY.md"
+    "docs/NATIVE_INSTALL_POLICY.md",
+    "!android/build/**",
+    "!android/.gradle/**",
+    "!android/local.properties",
+    "!ios/build/**",
+    "!ios/Pods/**"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
