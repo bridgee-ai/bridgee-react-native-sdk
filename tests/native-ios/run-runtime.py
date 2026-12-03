@@ -65,7 +65,7 @@ def main():
         (args.output / 'bootstatus.log').write_text(boot)
         stage = 'install_fixture_app'
         print(stage, flush=True)
-        simctl('install', device, str(args.app.resolve()), timeout=120)
+        simctl('install', device, str(args.app.resolve()), timeout=240)
         stage = 'find_fixture_container'
         container = Path(simctl('get_app_container', device, bundle, 'data'))
         result_file = container / 'Documents/bridgee-runtime-result.json'
