@@ -35,3 +35,16 @@ tests/native-ios/Podfile.lock
 tests/native-ios/*.xcodeproj/
 tests/native-ios/*.xcworkspace/
 tests/native-ios/build/
+tests/native-ios/*.jsbundle
+tests/native-ios/runtime-evidence/
+
+# Unpublished native sources/artifacts used only by CI fixtures
+native-sdks/
+native-maven/
+
+# Android JavaScript runtime fixture outputs
+tests/runtime-android/.gradle/
+tests/runtime-android/app/build/
+tests/runtime-android/app/.cxx/
+tests/runtime-android/app/src/main/assets/*.bundle
+tests/runtime-android/runtime-evidence/

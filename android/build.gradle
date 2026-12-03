@@ -60,6 +60,6 @@ repositories {
 
 dependencies {
   implementation "com.facebook.react:react-android"
-  implementation "ai.bridgee:bridgee-android-sdk:2.3.0"
+  implementation "ai.bridgee:bridgee-android-sdk:3.0.0"
   implementation "com.android.installreferrer:installreferrer:2.2"
 }

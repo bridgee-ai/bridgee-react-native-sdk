@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
   s.source_files = "ios/**/*.{h,m,mm,swift}"
   s.swift_version = "5.5"
 
-  s.dependency "BridgeeAiSDK", "~> 1.1"
+  s.dependency "BridgeeAiSDK", "3.0.1"
 
   install_modules_dependencies(s)
 end

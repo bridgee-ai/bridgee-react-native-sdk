@@ -8,16 +8,19 @@ test('native first_open is suppressed while campaign delivery and callbacks are 
   const listeners = new Map();
   const events = [];
   const properties = [];
-  const result = { utm_source: 'TikTok', utm_medium: 'paid_social', utm_campaign: 'Launch+Summer' };
+  const result = { utm_source: 'TikTok', utm_medium: 'paid_social', utm_campaign: 'Launch+Summer', match_state: 'resolved' };
   const native = {
-    configure: async () => {},
+    configure: async () => 'fixture-context',
     firstOpen: async () => {
       for (const name of ['first_open', 'tenant_test_first_open', 'tenant_test_campaign_details', 'campaign_details']) {
-        listeners.get('BridgeeAnalytics.logEvent')({ name, params: result });
+        listeners.get('BridgeeAnalytics.logEvent')({ name, params: result, configuration_id: 'fixture-context' });
       }
-      listeners.get('BridgeeAnalytics.setUserProperty')({ name: 'install_source', value: 'TikTok' });
+      listeners.get('BridgeeAnalytics.setUserProperty')({ name: 'install_source', value: 'TikTok', configuration_id: 'fixture-context' });
       return result;
     },
+  };
+  native.firstOpenWithConsent = async (bundle, consent, preserve) => {
+    assert.equal(consent, true); assert.equal(preserve, false); return native.firstOpen(bundle);
   };
   class Emitter {
     addListener(name, fn) {

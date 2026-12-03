@@ -15,9 +15,11 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run patch:dev-tools
+      - run: npm audit --audit-level=low
       - run: npm run typecheck
-      - run: npm test
       - run: npm run prepare
+      - run: npm test
       - uses: actions/upload-artifact@v4
         with:
           name: blink-deferred-react-native-js-candidate
@@ -28,22 +30,90 @@ jobs:
           retention-days: 7
   android-native:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bridgee-ai/bridgee-android-sdk
+          ref: 87f1022fc7977d8600a799df7e55715a37b4bcb4
+          path: native-sdks/android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - name: Stage the pinned unpublished native SDK for this fixture only
+        run: gradle -p native-sdks/android :bridgeesdk:publishToMavenLocal -Dmaven.repo.local="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '7.6.4'
-      - run: gradle -p tests/native-android :bridgeeSdk:assembleRelease --no-daemon --console=plain
-  ios-native:
-    runs-on: macos-latest
-    timeout-minutes: 30
+      - name: Compile the bridge against the actual staged SDK 3 candidate
+        run: gradle -p tests/native-android :bridgeeSdk:assembleRelease -PbridgeeCandidateMavenRepo="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+  android-newarch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bridgee-ai/bridgee-android-sdk
+          ref: 87f1022fc7977d8600a799df7e55715a37b4bcb4
+          path: native-sdks/android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run patch:dev-tools
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;26.1.10909125'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - name: Stage the pinned unpublished native SDK for this fixture only
+        run: gradle -p native-sdks/android :bridgeesdk:publishToMavenLocal -Dmaven.repo.local="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.6'
+      - name: Compile actual bridge and generated schema with newArchEnabled=true
+        run: gradle -p tests/newarch-android :bridgeeSdk:assembleRelease -PbridgeeCandidateMavenRepo="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+  ios-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Separate pools retain both architectures when arm64 capacity is constrained.
+          # Official labels: https://github.com/actions/runner-images#available-images
+          - new-architecture: '0'
+            runner: macos-26-intel
+          - new-architecture: '1'
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bridgee-ai/bridgee-ios-sdk
+          ref: bb2ccbdf3b1664ecce5272ce11989ed993d3a354
+          path: native-sdks/ios
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -52,14 +122,69 @@ jobs:
         with:
           ruby-version: '3.3'
       - run: npm ci --ignore-scripts
+      - run: npm run patch:dev-tools
       - run: gem install cocoapods --version 1.16.2 --no-document
+      - run: npm run bundle:runtime:ios
+      - run: python3 -m unittest discover -s tests/native-ios -p test_provenance.py
       - run: ruby tests/native-ios/prepare.rb
       - run: pod install --project-directory=tests/native-ios
         env:
-          RCT_NEW_ARCH_ENABLED: '0'
-      - run: >-
+          RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+          BRIDGEE_IOS_SDK_PATH: ${{ github.workspace }}/native-sdks/ios
+      - name: Compile the app with the selected architecture
+        env:
+          RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+        run: >-
           xcodebuild -quiet -workspace tests/native-ios/BridgeeSdkCompile.xcworkspace
           -scheme BridgeeSdkCompile -sdk iphonesimulator -configuration Debug
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath tests/native-ios/build CODE_SIGNING_ALLOWED=NO
-          ONLY_ACTIVE_ARCH=YES ARCHS=arm64 GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
+          ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
+      - name: Archive the compiled fixture with source and architecture provenance
+        run: |
+          mkdir -p "${{ runner.temp }}/bridgee-compiled-app"
+          tar -czf "${{ runner.temp }}/bridgee-compiled-app/app.tar.gz" -C tests/native-ios/build/Build/Products/Debug-iphonesimulator BridgeeSdkCompile.app
+          python3 tests/native-ios/app-provenance.py write --directory "${{ runner.temp }}/bridgee-compiled-app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bridgee-ios-app-${{ matrix.new-architecture }}
+          path: ${{ runner.temp }}/bridgee-compiled-app/
+          if-no-files-found: error
+          retention-days: 3
+  ios-runtime:
+    needs: ios-native
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - new-architecture: '0'
+            runner: macos-26-intel
+          - new-architecture: '1'
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bridgee-ios-app-${{ matrix.new-architecture }}
+          path: ${{ runner.temp }}/bridgee-compiled-app
+      - name: Check the exact source, architecture and archive before execution
+        run: python3 tests/native-ios/app-provenance.py verify --directory "${{ runner.temp }}/bridgee-compiled-app"
+      - name: Extract the compiled fixture
+        run: tar -xzf "${{ runner.temp }}/bridgee-compiled-app/app.tar.gz" -C "${{ runner.temp }}/bridgee-compiled-app"
+      - name: Execute all SDK contracts on a fresh runner in an owned Simulator
+        run: >-
+          python3 tests/native-ios/run-runtime.py
+          --app '${{ runner.temp }}/bridgee-compiled-app/BridgeeSdkCompile.app'
+          --new-architecture '${{ matrix.new-architecture }}'
+          --output tests/native-ios/runtime-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bridgee-ios-runtime-${{ matrix.new-architecture }}
+          path: tests/native-ios/runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 7
