@@ -96,8 +96,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        new-architecture: ['0', '1']
-    runs-on: macos-latest
+        include:
+          # Separate pools retain both architectures when arm64 capacity is constrained.
+          # Official labels: https://github.com/actions/runner-images#available-images
+          - new-architecture: '0'
+            runner: macos-26-intel
+          - new-architecture: '1'
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
       RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
