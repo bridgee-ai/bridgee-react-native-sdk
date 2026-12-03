@@ -492,3 +492,9 @@ On iOS an app-owned continuation may pass `blinklink` explicitly. The resolver s
 the stored iOS Universal Link. This does **not** recover a first-launch destination
 from the App Store: that transport remains a separate implementation. Native Google
 campaign reporting is independent of this navigation feature.
+
+## Source development
+
+After `npm ci --ignore-scripts`, run `npm run patch:dev-tools` before tests or
+native fixture preparation. See [development dependency security](docs/DEV_TOOLCHAIN_SECURITY.md)
+for the scoped overrides, Metro compatibility adaptation and audit commands.
