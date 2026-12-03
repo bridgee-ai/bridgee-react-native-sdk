@@ -112,7 +112,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: bridgee-ai/bridgee-ios-sdk
-          ref: c8fa213af602b5b3e6f2ce7c6580161218527bcc
+          ref: bb2ccbdf3b1664ecce5272ce11989ed993d3a354
           path: native-sdks/ios
       - uses: actions/setup-node@v4
         with:
