@@ -18,6 +18,8 @@ def main():
  def device(*parts,timeout=20,check=True):return command([adb,'-s',serial,*parts],timeout=timeout,check=check)
  try:
   if not re.fullmatch('[a-f0-9]{40}',args.source_sha):raise RuntimeError('invalid_source_sha')
+  actual_source=command(['git','-C',Path(__file__).resolve().parents[2],'rev-parse','HEAD']).stdout.strip()
+  if actual_source!=args.source_sha:raise RuntimeError('source_revision_mismatch')
   report['apkSha256']=hashlib.sha256(args.apk.read_bytes()).hexdigest()
   if not args.apk.is_file() or not (args.sdk/args.image.replace(';','/')).is_dir():raise RuntimeError('fixture_prerequisite_missing')
   for port in range(5560,5600,2):
@@ -86,9 +88,9 @@ def main():
     finally:
      if process.poll() is None:
       pid=device('shell','pidof',package,check=False).stdout.strip()
-      if pid.isdigit():
-       logs=device('logcat','-d','--pid',pid,check=False).stdout
-       (args.output/'app-logcat.log').write_text(logs[-120000:])
+      logs=device('logcat','-d','-s','AndroidRuntime:E','ReactNativeJS:E','SoLoader:E',check=False).stdout
+      if pid.isdigit():logs+='\n'+device('logcat','-d','--pid',pid,check=False).stdout
+      (args.output/'app-logcat.log').write_text(logs[-120000:])
       device('emu','kill',check=False)
       try:process.wait(timeout=15)
       except subprocess.TimeoutExpired:process.terminate();process.wait(timeout=10)
