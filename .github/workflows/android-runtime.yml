@@ -1,0 +1,69 @@
+name: React Native Android app runtime
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: rn-android-runtime-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  android-runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        new-architecture: ['0', '1']
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: bridgee-ai/bridgee-android-sdk
+          ref: 87f1022fc7977d8600a799df7e55715a37b4bcb4
+          path: native-sdks/android
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run patch:dev-tools
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 'ndk;26.1.10909125' 'system-images;android-35;google_apis;x86_64' 'emulator'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2'
+      - name: Stage the pinned unpublished native SDK for this fixture only
+        run: gradle -p native-sdks/android :bridgeesdk:publishToMavenLocal -Dmaven.repo.local="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+      - name: Bundle actual public SDK entry and contract driver offline
+        run: node node_modules/react-native/cli.js bundle --platform android --dev false --minify false --config tests/runtime-android/metro.config.js --entry-file tests/runtime-android/runtime.js --bundle-output tests/runtime-android/app/src/main/assets/index.android.bundle --max-workers 2
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.6'
+      - name: Compile Android app with selected RN architecture
+        env:
+          NEW_ARCH: ${{ matrix.new-architecture }}
+        run: gradle -p tests/runtime-android :app:assembleDebug -PnewArchEnabled=$([ "$NEW_ARCH" = 1 ] && echo true || echo false) -PreactNativeArchitectures=x86_64 -PbridgeeCandidateMavenRepo="$GITHUB_WORKSPACE/native-maven" --no-daemon --console=plain
+      - name: Enable KVM only on this ephemeral hosted runner
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Execute JS, bridge, native SQLite and campaign contracts on an owned AVD
+        run: >-
+          python3 tests/runtime-android/run-runtime.py --sdk "$ANDROID_HOME"
+          --apk tests/runtime-android/app/build/outputs/apk/debug/app-debug.apk
+          --image 'system-images;android-35;google_apis;x86_64'
+          --new-architecture '${{ matrix.new-architecture }}' --source-sha "$GITHUB_SHA"
+          --output tests/runtime-android/runtime-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bridgee-rn-android-runtime-${{ matrix.new-architecture }}
+          path: tests/runtime-android/runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 7

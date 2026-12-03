@@ -1,0 +1,4 @@
+rootProject.name = "BridgeeAndroidRuntime"
+includeBuild("../../node_modules/@react-native/gradle-plugin")
+include(":app", ":bridgeeSdk")
+project(":bridgeeSdk").projectDir = file("../../android")
