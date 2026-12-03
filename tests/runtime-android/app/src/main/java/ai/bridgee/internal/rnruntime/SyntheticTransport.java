@@ -3,7 +3,7 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
-final class SyntheticTransport implements URLStreamHandlerFactory {
+public final class SyntheticTransport implements URLStreamHandlerFactory {
  int count=0; boolean valid=true; String identity;
  SyntheticTransport(String expectedIdentity){identity=expectedIdentity;}
  public URLStreamHandler createURLStreamHandler(String protocol){
