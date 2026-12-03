@@ -14,7 +14,12 @@ test('actual npm tarball contains runtime and excludes native build/cache canari
   const args=['pack','--ignore-scripts','--json','--pack-destination',destination];
   const run=process.env.npm_execpath?spawnSync(process.execPath,[process.env.npm_execpath,...args],{cwd:root,encoding:'utf8'}):spawnSync('npm',args,{cwd:root,encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
-  const response=JSON.parse(run.stdout);const metadata=Array.isArray(response)?response[0]:response['@bridgee-ai/react-native-sdk'];
+  // npm 10 can print prepare output before the final --json payload even with
+  // --ignore-scripts. Preserve the lifecycle result and parse its trailing metadata.
+  const starts=[0,...Array.from(run.stdout.matchAll(/\n(?=[\[{])/g),match=>match.index+1)];let metadata;
+  for(const start of starts.reverse()){
+   try {const response=JSON.parse(run.stdout.slice(start));const value=Array.isArray(response)?response[0]:response['@bridgee-ai/react-native-sdk'];if(value?.name==='@bridgee-ai/react-native-sdk'){metadata=value;break;}}catch{}
+  }
   assert.ok(metadata);const names=metadata.files.map(file=>file.path);
   for(const required of ['lib/commonjs/index.js','lib/module/index.js','lib/typescript/index.d.ts','plugin/build/index.js','docs/NATIVE_INSTALL_POLICY.md','react-native.config.js'])assert.ok(names.includes(required),required);
   for(const name of names){
