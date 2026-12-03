@@ -1,7 +1,9 @@
 # Bridgee React Native — candidato privado 0.2.0
 
-Este branch ainda não é uma release. Requer os candidatos nativos Android/iOS
-3.0.0, não publicados, e possui `private:true` para impedir publicação npm
+Atualização de privacidade iOS: o pin CocoaPods passa a **BridgeeAiSDK 3.0.1**, com fonte CI `bb2ccbdf3b1664ecce5272ce11989ed993d3a354`. A versão 3.0.0 contém uma categoria Apple inválida e não deve ser usada para distribuir apps. Android permanece em 3.0.0. A release SPM é independente: a publicação no CocoaPods e os testes dos consumidores continuam obrigatórios antes de liberar este pacote npm privado.
+
+Este branch ainda não é uma release. Requer os artefatos Maven Android 3.0.0 e CocoaPods iOS
+3.0.1, ainda não publicados, e possui `private:true` para impedir publicação npm
 prematura. Ler a [política nativa](docs/NATIVE_INSTALL_POLICY.md) e os
 [gates de publicação](PUBLISHING.md). Nenhuma versão npm anterior é substituída.
 
