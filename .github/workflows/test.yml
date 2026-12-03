@@ -134,6 +134,7 @@ jobs:
           -derivedDataPath tests/native-ios/build CODE_SIGNING_ALLOWED=NO
           ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
       - name: Execute SDK RPCs in an owned Simulator
+        id: simulator_runtime
         run: >-
           python3 tests/native-ios/run-runtime.py
           --app tests/native-ios/build/Build/Products/Debug-iphonesimulator/BridgeeSdkCompile.app
@@ -146,3 +147,16 @@ jobs:
           path: tests/native-ios/runtime-evidence/
           if-no-files-found: warn
           retention-days: 7
+      - name: Preserve the compiled fixture only when Simulator execution fails
+        if: failure() && steps.simulator_runtime.outcome == 'failure'
+        run: >-
+          tar -czf '${{ runner.temp }}/bridgee-runtime-app-${{ matrix.new-architecture }}.tar.gz'
+          -C tests/native-ios/build/Build/Products/Debug-iphonesimulator BridgeeSdkCompile.app
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.simulator_runtime.outcome == 'failure'
+        with:
+          name: bridgee-ios-failed-app-${{ matrix.new-architecture }}
+          path: ${{ runner.temp }}/bridgee-runtime-app-${{ matrix.new-architecture }}.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3

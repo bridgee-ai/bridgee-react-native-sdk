@@ -25,6 +25,7 @@ def main():
               'engine': 'Hermes', 'checks': []}
     device = None
     bundle = 'ai.bridgee.internal.compile'
+    stage = 'inventory'
 
     def simctl(*parts, timeout=60):
         return subprocess.run(['xcrun', 'simctl', *parts], capture_output=True, text=True,
@@ -47,17 +48,32 @@ def main():
         report['runnerArchitecture'] = platform.machine()
         # Runtime and device type are discovered on the runner; no hardcoded OS version.
         name = 'BridgeeRuntime-' + uuid.uuid4().hex
+        types.sort(key=lambda d: (d.get('minRuntimeVersion', 0), d['name']))
+        report['simulatorType'] = types[-1]['identifier']
+        stage = 'create_owned_simulator'
         device = simctl('create', name, types[-1]['identifier'], runtime['identifier'])
         if len(device) != 36 or any(c not in '0123456789abcdefABCDEF-' for c in device):
             raise RuntimeError('invalid_owned_simulator_receipt')
+        stage = 'boot_owned_simulator'
+        print(stage, flush=True)
         simctl('boot', device)
-        simctl('bootstatus', device, '-b', timeout=180)
-        simctl('install', device, str(args.app.resolve()))
+        stage = 'wait_for_first_boot'
+        print(stage, flush=True)
+        boot = simctl('bootstatus', device, '-b', timeout=360)
+        (args.output / 'bootstatus.log').write_text(boot)
+        stage = 'install_fixture_app'
+        print(stage, flush=True)
+        simctl('install', device, str(args.app.resolve()), timeout=120)
+        stage = 'find_fixture_container'
         container = Path(simctl('get_app_container', device, bundle, 'data'))
         result_file = container / 'Documents/bridgee-runtime-result.json'
         if result_file.exists():
             raise RuntimeError('stale_runtime_result')
+        stage = 'launch_fixture_app'
+        print(stage, flush=True)
         simctl('launch', device, bundle)
+        stage = 'wait_for_rpc_results'
+        print(stage, flush=True)
         deadline = time.monotonic() + 150
         while not result_file.exists():
             if time.monotonic() >= deadline:
@@ -81,8 +97,17 @@ def main():
         report['status'] = 'passed'
     except Exception as error:
         report['errorType'] = type(error).__name__
+        report['failedStage'] = stage
         if isinstance(error, RuntimeError):
             report['errorCode'] = str(error)
+        if isinstance(error, subprocess.TimeoutExpired):
+            report['timeoutSeconds'] = error.timeout
+            progress = error.stdout or b''
+            if isinstance(progress, bytes):
+                progress = progress.decode('utf-8', errors='replace')
+            (args.output / 'timed-out-command.log').write_text(progress[-30000:])
+        if isinstance(error, subprocess.CalledProcessError):
+            (args.output / 'simctl-error.log').write_text((error.stderr or '')[-30000:])
         # Logs are fixture-only, no customer config or network. Keep diagnostics bounded.
         if device:
             try:
