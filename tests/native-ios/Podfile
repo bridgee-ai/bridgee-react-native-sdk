@@ -7,7 +7,7 @@ target 'BridgeeSdkCompile' do
   use_frameworks! :linkage => :static
   use_react_native!(
     :path => '../../node_modules/react-native',
-    :hermes_enabled => false,
+    :hermes_enabled => true,
     :fabric_enabled => ENV['RCT_NEW_ARCH_ENABLED'] == '1',
     :app_path => File.expand_path('../..', __dir__)
   )

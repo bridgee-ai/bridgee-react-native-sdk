@@ -98,7 +98,9 @@ jobs:
       matrix:
         new-architecture: ['0', '1']
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      RCT_NEW_ARCH_ENABLED: ${{ matrix.new-architecture }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -116,6 +118,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run patch:dev-tools
       - run: gem install cocoapods --version 1.16.2 --no-document
+      - run: npm run bundle:runtime:ios
       - run: ruby tests/native-ios/prepare.rb
       - run: pod install --project-directory=tests/native-ios
         env:
@@ -129,4 +132,17 @@ jobs:
           -scheme BridgeeSdkCompile -sdk iphonesimulator -configuration Debug
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath tests/native-ios/build CODE_SIGNING_ALLOWED=NO
-          ONLY_ACTIVE_ARCH=YES ARCHS=arm64 GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
+          ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" GCC_WARN_INHIBIT_ALL_WARNINGS=YES build
+      - name: Execute SDK RPCs in an owned Simulator
+        run: >-
+          python3 tests/native-ios/run-runtime.py
+          --app tests/native-ios/build/Build/Products/Debug-iphonesimulator/BridgeeSdkCompile.app
+          --new-architecture '${{ matrix.new-architecture }}'
+          --output tests/native-ios/runtime-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bridgee-ios-runtime-${{ matrix.new-architecture }}
+          path: tests/native-ios/runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 7
