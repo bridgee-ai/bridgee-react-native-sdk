@@ -1,5 +1,5 @@
 // Executes the actual SDK source through a real native module in the Simulator.
-// Bundled offline; no Metro server, real tenant, match request or payment.
+// Bundled offline; native HTTP is intercepted by app-fixture URLProtocol.
 import React from 'react';
 import {AppRegistry, Text, TurboModuleRegistry} from 'react-native';
 
@@ -49,6 +49,40 @@ async function execute() {
   check(referrer === null);
   stage = 'no_fabricated_analytics';
   check(events.length === 0 && properties.length === 0);
+  stage = 'dry_run_no_io';
+  const before = await reporter.campaignTransportState();
+  observations.dryRunIdentityStoreUntouched = !before.identityStoreExists;
+  check(before.requestCount === 0 && !before.identityStoreExists);
+  const policy = {consentGranted:true,preserveNativeGoogleAttribution:false};
+  const options = {tenantId:'synthetic-runtime',tenantKey:'synthetic-not-a-credential',dryRun:false,
+    provider:{logEvent:(...v)=>events.push(v),setUserProperty:(...v)=>properties.push(v)}};
+  await BridgeeSDK.configure(options);
+  stage = 'unmatched_no_analytics';
+  const unmatched = await BridgeeSDK.firstOpenWithConsent(new MatchBundle(),policy);
+  check(unmatched.match_state === 'unmatched' && empty(unmatched) && events.length === 0 && properties.length === 0);
+  stage = 'positive_campaign_bridge';
+  const matched = await BridgeeSDK.firstOpenWithConsent(new MatchBundle(),policy);
+  const expectedUTMs = {utm_source:'fixture-source',utm_medium:'fixture-medium',utm_campaign:'fixture-campaign'};
+  const deadline = Date.now() + 4000;
+  while ((events.length < 2 || properties.length < 3) && Date.now() < deadline) await new Promise(r=>setTimeout(r,20));
+  check(matched.match_state === 'resolved' && Object.entries(expectedUTMs).every(([k,v])=>matched[k] === v) &&
+    events.map(e=>e[0]).sort().join(',') === 'campaign_details,synthetic_runtime_campaign_details' &&
+    events.every(e=>Object.entries(expectedUTMs).every(([k,v])=>e[1][k] === v)) &&
+    JSON.stringify([...properties].sort()) === JSON.stringify([['install_source','fixture-source'],['install_medium','fixture-medium'],['install_campaign','fixture-campaign']].sort()));
+  stage = 'repeat_campaign_deduplicated';
+  const again = await BridgeeSDK.firstOpenWithConsent(new MatchBundle(),policy);
+  await new Promise(r=>setTimeout(r,150));
+  check(again.match_state === 'resolved' && events.length === 2 && properties.length === 3);
+  stage = 'reconfigure_claim_preserved';
+  const secondEvents = [], secondProperties = [];
+  await BridgeeSDK.configure({...options,provider:{logEvent:(...v)=>secondEvents.push(v),setUserProperty:(...v)=>secondProperties.push(v)}});
+  const reconfigured = await BridgeeSDK.firstOpenWithConsent(new MatchBundle(),policy);
+  await new Promise(r=>setTimeout(r,150));
+  check(reconfigured.match_state === 'resolved' && secondEvents.length === 0 && secondProperties.length === 0 && events.length === 2);
+  stage = 'native_http_identity_contract';
+  const transport = await reporter.campaignTransportState();
+  observations.transport = transport;
+  check(transport.requestCount === 4 && transport.requestsValid && transport.stableUUIDv4 && transport.identityStoreExists);
   await reporter.report({status:'passed',checks,architecture,observations});
 }
 execute().catch(async () => {

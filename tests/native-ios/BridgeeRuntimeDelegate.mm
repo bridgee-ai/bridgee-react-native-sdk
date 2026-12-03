@@ -1,4 +1,5 @@
 #import <RCTAppDelegate.h>
+#import "BridgeeCampaignTransport.h"
 #import <React/RCTBridge.h>
 
 @interface BridgeeRuntimeDelegate : RCTAppDelegate
@@ -7,6 +8,7 @@
 @implementation BridgeeRuntimeDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options
 {
+  BridgeeInstallCampaignTransport();
   self.moduleName = @"BridgeeSdkCompile";
   self.initialProps = @{};
   return [super application:application didFinishLaunchingWithOptions:options];

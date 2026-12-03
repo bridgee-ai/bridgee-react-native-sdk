@@ -10,7 +10,9 @@ import uuid
 
 EXPECTED = ['architecture', 'module_discovery', 'native_configuration_receipt', 'sdk_configure',
             'sdk_native_dry_run', 'native_consent_denied', 'native_google_preserved',
-            'ios_no_install_referrer', 'no_fabricated_analytics']
+            'ios_no_install_referrer', 'no_fabricated_analytics', 'dry_run_no_io',
+            'unmatched_no_analytics', 'positive_campaign_bridge', 'repeat_campaign_deduplicated',
+            'reconfigure_claim_preserved', 'native_http_identity_contract']
 
 
 def main():
@@ -21,7 +23,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     report = {'status': 'failed', 'expectedNewArchitecture': args.new_architecture == '1',
-              'realTenant': False, 'productionModified': False, 'mode': 'dry-run',
+              'realTenant': False, 'productionModified': False, 'mode': 'synthetic-http-campaign',
               'engine': 'Hermes', 'checks': []}
     device = None
     bundle = 'ai.bridgee.internal.compile'
@@ -91,9 +93,10 @@ def main():
             raise RuntimeError('runtime_architecture_mismatch')
         report['checks'] = EXPECTED
         identity = container / 'Library/Application Support/ai.bridgee.installation'
-        report['identityStoreUntouched'] = not identity.exists()
-        if not report['identityStoreUntouched']:
-            raise RuntimeError('dry_run_created_identity_store')
+        report['dryRunIdentityStoreUntouched'] = observed.get('observations', {}).get('dryRunIdentityStoreUntouched') is True
+        report['campaignIdentityStoreCreated'] = identity.is_dir() and any(identity.iterdir())
+        if not report['dryRunIdentityStoreUntouched'] or not report['campaignIdentityStoreCreated']:
+            raise RuntimeError('identity_lifecycle_contract_failed')
         report['status'] = 'passed'
     except Exception as error:
         report['errorType'] = type(error).__name__
