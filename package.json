@@ -17,7 +17,6 @@
     "react-native.config.js",
     "docs/FIRST_OPEN_MIGRATION.md",
     "docs/NATIVE_PINS_AFTER_PUBLICATION.md",
-    "patches/native-pins-after-publication.patch",
     "RELEASE_CANDIDATE.md",
     "BridgeeReactNativeSdk.podspec",
     "README.md",
@@ -26,7 +25,13 @@
     "!**/.*",
     "!**/__tests__",
     "!**/__fixtures__",
-    "!**/__mocks__"
+    "!**/__mocks__",
+    "docs/NATIVE_INSTALL_POLICY.md",
+    "!android/build/**",
+    "!android/.gradle/**",
+    "!android/local.properties",
+    "!ios/build/**",
+    "!ios/Pods/**"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -35,7 +40,8 @@
     "build:lib": "bob build",
     "prepare": "npm run build:plugin && npm run build:lib",
     "clean": "rm -rf lib plugin/build",
-    "patch:dev-tools": "node scripts/patch-dev-tools.cjs"
+    "patch:dev-tools": "node scripts/patch-dev-tools.cjs",
+    "bundle:runtime:ios": "react-native bundle --platform ios --dev false --minify false --config tests/native-ios/metro.config.js --entry-file tests/native-ios/runtime.js --bundle-output tests/native-ios/bridgee-runtime.jsbundle --max-workers 2"
   },
   "keywords": [
     "react-native",
@@ -53,10 +59,10 @@
   "license": "MIT",
   "homepage": "https://github.com/bridgee-ai/bridgee-react-native-sdk",
   "peerDependencies": {
-    "react": "*",
-    "react-native": "*",
     "@react-native-firebase/analytics": ">=18.0.0",
-    "expo": ">=49.0.0"
+    "expo": ">=49.0.0",
+    "react": "*",
+    "react-native": "*"
   },
   "peerDependenciesMeta": {
     "@react-native-firebase/analytics": {
@@ -68,13 +74,14 @@
   },
   "devDependencies": {
     "@expo/config-plugins": "^8.0.0",
+    "@react-native/metro-config": "0.74.81",
     "@types/node": "^22.19.1",
     "@types/react": "^18.2.0",
+    "patch-package": "8.0.1",
     "react": "18.2.0",
     "react-native": "0.74.0",
     "react-native-builder-bob": "^0.23.2",
-    "typescript": "^5.3.0",
-    "patch-package": "8.0.1"
+    "typescript": "^5.3.0"
   },
   "react-native-builder-bob": {
     "source": "src",
@@ -125,5 +132,6 @@
     "metro": {
       "image-size": "2.0.3"
     }
-  }
+  },
+  "private": true
 }

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const legacy = process.env.BRIDGEE_LEGACY_SDK;
+const packaged = process.env.BRIDGEE_PACKAGED_SDK;
 const root = process.env.BRIDGEE_SDK_ROOT || process.cwd();
 const plain = value => JSON.parse(JSON.stringify(value));
 const utm = { utm_source: 'Synthetic+Source', utm_medium: 'paid_social', utm_campaign: 'Ação+%&Summer' };
@@ -13,15 +14,15 @@ const params = { ...utm, source: utm.utm_source, medium: utm.utm_medium, campaig
 const nativeEvents = ['fixture_tenant_first_open', 'fixture_tenant_campaign_details', 'first_open', 'campaign_details'];
 function harness({ failure, throwingProvider = false, empty = false, dryRun = false } = {}) {
   const listeners = new Map(), events = [], properties = [], requests = [], configurations = [];
-  const result = empty ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm;
+  const result = legacy ? (empty ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm) : { ...(empty || dryRun ? { utm_source: '', utm_medium: '', utm_campaign: '' } : utm), match_state: dryRun ? 'dry_run' : 'resolved' };
   const native = {
-    configure: async (...args) => { configurations.push(args); },
+    configure: async (...args) => { configurations.push(args); return 'fixture-context-' + configurations.length; },
     firstOpen: async payload => {
       requests.push(plain(payload));
       if (failure) throw failure;
       if (!dryRun && !empty) {
-        for (const name of nativeEvents) listeners.get('BridgeeAnalytics.logEvent')({ name, params });
-        for (const key of ['source', 'medium', 'campaign']) listeners.get('BridgeeAnalytics.setUserProperty')({ name: `install_${key}`, value: utm[`utm_${key}`] });
+        for (const name of nativeEvents) listeners.get('BridgeeAnalytics.logEvent')({ name, params, configuration_id: 'fixture-context-' + configurations.length });
+        for (const key of ['source', 'medium', 'campaign']) listeners.get('BridgeeAnalytics.setUserProperty')({ name: `install_${key}`, value: utm[`utm_${key}`], configuration_id: 'fixture-context-' + configurations.length });
       }
       return result;
     },
@@ -31,7 +32,7 @@ function harness({ failure, throwingProvider = false, empty = false, dryRun = fa
   }
   function load(name) {
     const exports = {};
-    const source = legacy ? fs.readFileSync(path.join(legacy, 'lib/commonjs', `${name}.js`), 'utf8') :
+    const source = legacy || packaged ? fs.readFileSync(path.join(legacy || packaged, 'lib/commonjs', `${name}.js`), 'utf8') :
       require(require.resolve('typescript', { paths: [root] })).transpileModule(fs.readFileSync(path.join(root, 'src', `${name}.ts`), 'utf8'), {
         compilerOptions: { module: 1, target: 7 },
       }).outputText;
@@ -46,7 +47,7 @@ function harness({ failure, throwingProvider = false, empty = false, dryRun = fa
     logEvent(name, value) { events.push([name, plain(value)]); if (throwingProvider) throw new Error('synthetic-provider-failure'); },
     setUserProperty(name, value) { properties.push([name, value]); if (throwingProvider) throw new Error('synthetic-provider-failure'); },
   };
-  return { sdk, bundle, events, properties, requests, configurations, result, emit: payload => listeners.get('BridgeeAnalytics.logEvent')(payload),
+  return { sdk, bundle, events, properties, requests, configurations, result, emit: payload => listeners.get('BridgeeAnalytics.logEvent')({configuration_id: 'fixture-context-' + configurations.length,...payload}),
     configure: () => sdk.configure({ tenantId: 'fixture-tenant', tenantKey: 'synthetic-key', provider, dryRun }) };
 }
 const expectedNames = legacy ? nativeEvents : nativeEvents.filter(name => !name.endsWith('first_open'));

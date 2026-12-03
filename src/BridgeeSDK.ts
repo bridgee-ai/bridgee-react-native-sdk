@@ -74,52 +74,61 @@ class BridgeeSDKImpl {
   private subscriptions: Array<{ remove: () => void }> = [];
   private tenantFirstOpenEvent = '';
 
+  private configurationId: string | null = null;
+  private configureVersion = 0;
+
   async configure(options: ConfigureOptions): Promise<void> {
-    if (!options || !options.provider) {
-      throw new Error('BridgeeSDK.configure: `provider` is required');
-    }
-    if (!options.tenantId || !options.tenantKey) {
-      throw new Error('BridgeeSDK.configure: `tenantId` and `tenantKey` are required');
-    }
-
+    if (!options?.provider) throw new Error('BridgeeSDK.configure: `provider` is required');
+    if (!options.tenantId || !options.tenantKey) throw new Error('BridgeeSDK.configure: `tenantId` and `tenantKey` are required');
+    const version = ++this.configureVersion;
     this.teardownSubscriptions();
-
     this.provider = null;
-    this.tenantFirstOpenEvent = `${options.tenantId.replace(/-/g, '_')}_first_open`;
-    this.emitter = new NativeEventEmitter(NativeBridgeeSdk);
-
-    this.subscriptions.push(
-      this.emitter.addListener(EVENT_LOG, this.onNativeLogEvent),
-      this.emitter.addListener(EVENT_USER_PROPERTY, this.onNativeSetUserProperty),
-    );
-
+    this.configurationId = null;
     try {
-      await NativeBridgeeSdk.configure(
-        options.tenantId,
-        options.tenantKey,
-        options.dryRun ?? false,
-      );
+      const id = await NativeBridgeeSdk.configure(options.tenantId, options.tenantKey, options.dryRun ?? false);
+      if (version !== this.configureVersion) throw new Error('configuration_superseded');
+      if (typeof id !== 'string' || !id || id.length > 200) throw new Error('native_sdk_upgrade_required');
+      this.configurationId = id;
+      this.tenantFirstOpenEvent = `${options.tenantId.replace(/-/g, '_')}_first_open`;
       this.provider = options.provider;
+      this.emitter = new NativeEventEmitter(NativeBridgeeSdk);
+      this.subscriptions.push(this.emitter.addListener(EVENT_LOG, this.onNativeLogEvent));
+      this.subscriptions.push(this.emitter.addListener(EVENT_USER_PROPERTY, this.onNativeSetUserProperty));
     } catch (error) {
-      this.teardownSubscriptions();
-      this.tenantFirstOpenEvent = '';
+      if (version === this.configureVersion) {
+        this.teardownSubscriptions(); this.provider = null; this.configurationId = null; this.tenantFirstOpenEvent = '';
+      }
       throw error;
     }
   }
 
   async firstOpen(matchBundle: MatchBundle): Promise<UTMData> {
-    if (!this.provider) {
-      throw new Error('BridgeeSDK.firstOpen called before configure()');
-    }
-    return NativeBridgeeSdk.firstOpen(matchBundle.toJSON());
+    if (!this.provider || !this.configurationId) throw new Error('BridgeeSDK.firstOpen called before configure()');
+    const id = this.configurationId;
+    const result = await NativeBridgeeSdk.firstOpen(matchBundle.toJSON());
+    if (id !== this.configurationId) throw new Error('configuration_superseded');
+    return this.checkedResult(result);
   }
 
-  /** Policy-aware entry; no native request or campaign delivery when consent is denied or Google owns attribution. */
+  /** Política encaminhada ao nativo; nunca cair no método legado sem consentimento. */
   async firstOpenWithConsent(matchBundle: MatchBundle, policy: { consentGranted: boolean; preserveNativeGoogleAttribution: boolean }): Promise<UTMData> {
     if (policy?.consentGranted !== true) throw new Error('attribution_consent_required');
     if (typeof policy.preserveNativeGoogleAttribution !== 'boolean') throw new Error('native_google_policy_required');
-    if (policy.preserveNativeGoogleAttribution) return { utm_source: '', utm_medium: '', utm_campaign: '' };
-    return this.firstOpen(matchBundle);
+    if (policy.preserveNativeGoogleAttribution) return { utm_source: '', utm_medium: '', utm_campaign: '', match_state: 'native_google_preserved' };
+    if (!this.provider || !this.configurationId) throw new Error('BridgeeSDK.firstOpen called before configure()');
+    if (typeof NativeBridgeeSdk.firstOpenWithConsent !== 'function') throw new Error('native_sdk_upgrade_required');
+    const id = this.configurationId;
+    const result = await NativeBridgeeSdk.firstOpenWithConsent(matchBundle.toJSON(), true, false);
+    if (id !== this.configurationId) throw new Error('configuration_superseded');
+    return this.checkedResult(result);
+  }
+
+  private checkedResult(result: UTMData): UTMData {
+    if (!result || !['utm_source', 'utm_medium', 'utm_campaign'].every(key => typeof result[key as keyof UTMData] === 'string') ||
+        !['resolved', 'unmatched', 'native_google_preserved', 'dry_run'].includes(result.match_state ?? '')) {
+      throw new Error('native_sdk_upgrade_required');
+    }
+    return result;
   }
 
   /**
@@ -191,8 +200,8 @@ class BridgeeSDKImpl {
     return `bridgee:deferred:v1:${encodeURIComponent(link)}`;
   }
 
-  private onNativeLogEvent = (payload: { name: string; params?: Record<string, unknown> }) => {
-    if (!this.provider) return;
+  private onNativeLogEvent = (payload: { configuration_id?: string; name: string; params?: Record<string, unknown> }) => {
+    if (!this.provider || !this.configurationId || payload?.configuration_id !== this.configurationId || typeof payload?.name !== 'string') return;
     // Compatibilidade com versões nativas anteriores: first_open pertence ao Firebase.
     if (payload.name === 'first_open' || payload.name === this.tenantFirstOpenEvent) return;
     try {
@@ -202,8 +211,8 @@ class BridgeeSDKImpl {
     }
   };
 
-  private onNativeSetUserProperty = (payload: { name: string; value: string | null }) => {
-    if (!this.provider) return;
+  private onNativeSetUserProperty = (payload: { configuration_id?: string; name: string; value: string | null }) => {
+    if (!this.provider || !this.configurationId || payload?.configuration_id !== this.configurationId || typeof payload?.name !== 'string') return;
     try {
       this.provider.setUserProperty(payload.name, payload.value);
     } catch (_e) {

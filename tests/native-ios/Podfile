@@ -7,10 +7,13 @@ target 'BridgeeSdkCompile' do
   use_frameworks! :linkage => :static
   use_react_native!(
     :path => '../../node_modules/react-native',
-    :hermes_enabled => false,
-    :fabric_enabled => false,
+    :hermes_enabled => true,
+    :fabric_enabled => ENV['RCT_NEW_ARCH_ENABLED'] == '1',
     :app_path => File.expand_path('../..', __dir__)
   )
+  if ENV['BRIDGEE_IOS_SDK_PATH']
+    pod 'BridgeeAiSDK', :path => ENV.fetch('BRIDGEE_IOS_SDK_PATH')
+  end
   pod 'BridgeeReactNativeSdk', :path => '../..'
 
   post_install do |installer|

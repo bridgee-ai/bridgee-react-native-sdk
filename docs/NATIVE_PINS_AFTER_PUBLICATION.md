@@ -1,13 +1,15 @@
-# Native pins after publication (not applied)
+# Pins nativos do candidato de política
 
-Current candidate pins intentionally remain Android 2.3.0 and CocoaPods ~>1.1.
-Only after approved Android 3.0.0 and iOS 2.0.0 artifacts are publicly available:
+Este worktree privado para npm prepara o protocolo com Android/iOS 3.0.0 exatos.
+Não aplicar o patch antigo de pins: foi removido porque apontava para iOS 2.0.0 e
+já não corresponde ao contrato. A preparação anterior permanece em seu branch.
 
-1. Change android/build.gradle: ai.bridgee:bridgee-android-sdk:2.3.0 to ai.bridgee:bridgee-android-sdk:3.0.0.
-2. Change BridgeeReactNativeSdk.podspec: BridgeeAiSDK, ~>1.1 to BridgeeAiSDK, 2.0.0 (exact release).
-3. Rebuild and pack RN0.2.0; validate the exact tarball, clean consumer, native hosts and resolved lockfiles.
-4. Complete customer routing/device/store and Firebase/GA4 acceptance before rollout.
+Os SDKs nativos 3.0.0 ainda não foram publicados. O CI usa fontes fixados por SHA,
+Maven local no fixture Android e path local no Podfile de teste. Esses overrides
+não são recursos de publicação nem tornam as versões disponíveis em registries.
 
-Do not change old published versions or existing customer lockfiles automatically. No pin change, registry publication or tag is performed by this document.
-
-Prepared patch: `patches/native-pins-after-publication.patch`. It is intentionally not applied. Verify both native registry artifacts before applying it.
+Antes de distribuir: publicar/verificar os nativos autorizados, compilar os
+consumidores sem overrides contra os registries, validar o tarball e os lockfiles
+reais, consentimento, elegibilidade/retry, aparelho/loja/DDL/UL e GA4. Somente então
+remover private do package.json. O campo privado impede publicação npm acidental;
+não há fallback para um nativo antigo que omite o consentimento.

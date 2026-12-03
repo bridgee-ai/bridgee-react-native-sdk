@@ -1,3 +1,10 @@
+# Atualização do candidato de política
+
+O branch atual é privado para npm e requer nativos Android/iOS 3.0.0. Encaminha
+consentimento ao novo método, inclui match_state e isola eventos por configuração.
+Ver [NATIVE_INSTALL_POLICY](NATIVE_INSTALL_POLICY.md). O histórico abaixo registra
+a etapa anterior; seus pins e comportamento de dryRun não descrevem este branch.
+
 # firstOpen: API preservada, entrega analytics alterada
 
 Alvos candidatos: Android 3.0.0, iOS 2.0.0 e React Native 0.2.0. Esta nota não confirma publicação nem atualização de aplicativos clientes.

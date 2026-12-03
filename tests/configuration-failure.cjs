@@ -10,8 +10,8 @@ test('failed native configuration removes listeners and blocks firstOpen until a
   let fail = true;
   let matchCalls = 0;
   const native = {
-    configure: async () => { if (fail) throw new Error('native_setup_failed'); },
-    firstOpen: async () => { matchCalls++; return { utm_source: '', utm_medium: '', utm_campaign: '' }; },
+    configure: async () => { if (fail) throw new Error('native_setup_failed'); return 'fixture-context'; },
+    firstOpen: async () => { matchCalls++; return { utm_source: '', utm_medium: '', utm_campaign: '', match_state: 'resolved' }; },
   };
   class Emitter {
     addListener(name, fn) {
@@ -42,7 +42,7 @@ test('failed native configuration removes listeners and blocks firstOpen until a
   assert.equal(listeners.size, 2);
   await sdk.firstOpen({ toJSON: () => ({}) });
   assert.equal(matchCalls, 1);
-  listeners.get('BridgeeAnalytics.logEvent')({ name: 'campaign_details', params: {} });
+  listeners.get('BridgeeAnalytics.logEvent')({ name: 'campaign_details', params: {}, configuration_id: 'fixture-context' });
   assert.deepEqual(events, ['campaign_details']);
   fail = true;
   await assert.rejects(sdk.configure(options), /native_setup_failed/);

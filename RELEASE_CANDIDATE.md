@@ -1,13 +1,17 @@
-# React Native 0.2.0 release candidate
+# React Native 0.2.0 — candidato de política, não publicado
 
-Prepared 11 November 2026. Registry publication and release tags have NOT occurred.
+Esta preparação é empilhada no branch codex/sdk-release-20261111. O pacote possui
+private:true e depende dos candidatos Android/iOS 3.0.0 ainda não publicados.
+Não distribui upgrade pronto para produção. Ver docs/NATIVE_INSTALL_POLICY.md.
 
-Existing configuration, firstOpen, MatchBundle and provider API signatures remain available, but analytics delivery is deliberately incompatible: Bridgee no longer emits first_open or the configured tenant_first_open. Firebase owns first_open; campaign_details and install_* remain. See [the migration guide](docs/FIRST_OPEN_MIGRATION.md). Preserved signatures do not mean identical analytics behavior.
+O caminho explícito encaminha consentimento ao método nativo correspondente.
+Resultado inclui match_state. Configuração recebe ID interno e eventos de outra
+configuração são descartados. Pedidos em voo falham como superseded após trocar
+tenant/provider; não retentar automaticamente sob outro tenant. Nenhuma devolução
+ou cobrança adicional é decidida pelo JS.
 
-Use Android3.0.0 and iOS2.0.0 for this change. CocoaPods ~>1.1 includes1.2.0 but excludes2.0.0, avoiding an implicit policy change in old RN consumers. RN0.2.0 is the pre-1.0 breaking-update boundary.
-
-Native packages must be published and verified first. Then update RN pins to Android3.0.0 and exact iOS2.0.0, rebuild and retest the exact tarball and native consumers. RN pins remain Android2.3.0 and iOS~>1.1 until then. Do not publish this intermediate RN package as a completed native upgrade.
-
-Deferred resolution is navigation context, not install proof or attribution. Hosts own allowed routes, login-pending state, durable acknowledgement after displaying content and idempotent navigation. iOS requires explicit continuation after installation; no automatic App Store context transport is claimed. Physical-device/store/Firebase/GA4 and actual customer lockfile/build acceptance remain separate.
-
-No previous version is replaced. Registry publisher access/signing, exact final artifacts and release approval remain required before distribution.
+CI compila fontes nativos públicos fixados por SHA e fixtures locais. Isso não
+prova publicação, integração com backend/portal, aparelho assinado ou a jornada
+real. Configuração de Expo Go não suporta esses módulos: usar development build.
+O cenário CI atual usa a arquitetura legada; New Architecture e apps reais ainda
+precisam ser validados antes de release.

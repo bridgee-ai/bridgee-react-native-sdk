@@ -9,7 +9,12 @@ ext {
 }
 
 allprojects {
-  repositories { google(); mavenCentral() }
+  repositories {
+    if (rootProject.hasProperty('bridgeeCandidateMavenRepo')) {
+      maven { url uri(rootProject.property('bridgeeCandidateMavenRepo')); content { includeGroup('ai.bridgee') } }
+    }
+    google(); mavenCentral()
+  }
   configurations.configureEach {
     // Reproduce the published consumer pin without substituting an SDK stub.
     resolutionStrategy.force "com.facebook.react:react-android:0.74.0"
