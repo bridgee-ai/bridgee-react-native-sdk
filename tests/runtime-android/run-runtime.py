@@ -50,7 +50,9 @@ def main():
       if time.monotonic()>deadline:raise RuntimeError('owned_emulator_boot_timeout')
       time.sleep(1)
      stage='wait_for_virtual_connectivity';print(stage,flush=True)
-     device('shell','svc','wifi','enable');device('shell','svc','data','enable')
+     device('shell','svc','wifi','enable',check=False);device('shell','svc','data','enable',check=False)
+     # A booted emulator may lack the optional telephony service. The actual
+     # prerequisite is an active virtual default network, checked below.
      deadline=time.monotonic()+120
      while True:
       connectivity=device('shell','dumpsys','connectivity').stdout
